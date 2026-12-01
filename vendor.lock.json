@@ -189,6 +189,19 @@
       "package.json": "0f68948655c3cb111f457688397e17e9e39927f204ee22114cd0289dd01809f5"
     }
   },
+  "trae": {
+    "name": "@magpie-community/opencode-trae-auth",
+    "version": "0.2.61",
+    "license": "MIT",
+    "sha256": "63d99cf7f51a125bd394f727cdde6cdbf4313fb34c3fed7f64d9da2ee86925dc",
+    "files": {
+      "README.md": "28de0b7f283def9fb96d3b2b87b0e9ed1f6ac5032f3c7c80f4d170bdcb4d472e",
+      "index.mjs": "fd4dcd4d8451d59712a3672925e6dc0f081404e2066abda5f9aa913f787f57e5",
+      "opencode.mjs": "afc7a5187ec252759691d35dfe5abfcfe1ac210ec59d94ffe9f574b55891972c",
+      "opencode2.mjs": "e2cd50b76efa234e5176523ad191d222ad92ef98acbf7f7add7261f5d4794459",
+      "package.json": "fa06bf1cf6aacfab294e047965e28cc5a414b69ee6cecf0fc98c95d514b3a390"
+    }
+  },
   "workbuddy": {
     "name": "@magpie-community/opencode-workbuddy-auth",
     "version": "0.2.20",

@@ -1,6 +1,6 @@
 # magpie-provider-bundle
 
-One Magpie plugin for 27 third-party providers, with a quota and check-in
+One Magpie plugin for 29 third-party providers, with a quota and check-in
 overview page.
 
 English | [简体中文](README.md)
@@ -56,8 +56,8 @@ Plugins with no page, and pages that load nothing external, are unaffected.
 
 ZCode, WorkBuddy AI, WorkBuddy, MiniMax Code (CN/Global), MiniMax tools,
 CodeArts, OfficeAce, 商汤小浣熊, 商汤日日新, AStudio, Spark-X2.6, LongCat,
-ModelBest（面壁智能）, 腾讯 Marvis, Qoder, OpenCode Zen Free, BreezeBlue, and
-the 10 Providers Hub channels.
+ModelBest（面壁智能）, 腾讯 Marvis, Qoder, Trae CN, Trae Global, OpenCode Zen
+Free, BreezeBlue, and the 10 Providers Hub channels.
 
 Per-provider notes:
 
@@ -76,6 +76,9 @@ Per-provider notes:
   is the token wallet, read from the console session.
 - **BreezeBlue** — voice service: the web session reads credits and claims
   the daily free credits; there is no API-key path to the claim endpoint.
+- **Trae CN / Trae Global** — ByteDance's two separate Trae services, each
+  with its own browser sign-in. Trae CN reads credits and supports the daily
+  check-in; Trae Global reads the dollar billing allowance and has no check-in.
 
 ## Layout
 

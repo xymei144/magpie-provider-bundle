@@ -1,6 +1,6 @@
 # magpie-provider-bundle
 
-一个 Magpie 插件，收进 27 家第三方供应商，并提供一个额度与签到的总览页。
+一个 Magpie 插件，收进 29 家第三方供应商，并提供一个额度与签到的总览页。
 
 [English](README.en.md) | 简体中文
 
@@ -49,7 +49,8 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-site-isolation-trials --disable-
 
 ZCode、WorkBuddy AI、WorkBuddy、MiniMax Code（国内/国际）、MiniMax 工具、CodeArts、
 OfficeAce、商汤小浣熊、商汤日日新、AStudio、Spark-X2.6、LongCat、ModelBest（面壁智能）、
-腾讯 Marvis、Qoder、OpenCode Zen Free、BreezeBlue，以及 Providers Hub 的 10 个频道。
+腾讯 Marvis、Qoder、Trae CN、Trae Global、OpenCode Zen Free、BreezeBlue，
+以及 Providers Hub 的 10 个频道。
 
 各家要点：
 
@@ -64,6 +65,8 @@ OfficeAce、商汤小浣熊、商汤日日新、AStudio、Spark-X2.6、LongCat�
   本机 Marvis 客户端导入；没有 API Key。额度读的是控制台的令牌钱包。
 - **BreezeBlue** —— 语音合成服务；网页会话读 credits 并领取每日免费额度，
   领取接口不接受 API Key。
+- **Trae CN / Trae Global** —— 字节 Trae 的两个独立服务，各自浏览器登录。
+  Trae CN 读 credits 并支持每日签到；Trae Global 读美元账单额度，没有签到。
 
 ## 目录
 

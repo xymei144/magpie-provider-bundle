@@ -91,6 +91,34 @@ window.__PROVIDER_BUNDLE_CATALOG__ = [
     ]
   },
   {
+    "id": "trae-cn",
+    "label": "Trae CN",
+    "mark": "TC",
+    "group": "编程",
+    "order": 36,
+    "kind": "provider",
+    "icon": "assets/provider-icons/trae.svg",
+    "usage": true,
+    "checkin": true,
+    "login": [
+      "web"
+    ]
+  },
+  {
+    "id": "trae-global",
+    "label": "Trae Global",
+    "mark": "TG",
+    "group": "编程",
+    "order": 37,
+    "kind": "provider",
+    "icon": "assets/provider-icons/trae.svg",
+    "usage": true,
+    "checkin": false,
+    "login": [
+      "web"
+    ]
+  },
+  {
     "id": "minimax-tools",
     "label": "MiniMax 工具",
     "mark": "MT",
