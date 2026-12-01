@@ -40,6 +40,7 @@ let metaCache = {
   hostSignedIn: Object.create(null),
   checkins: Object.create(null),
   models: Object.create(null),
+  accountOff: Object.create(null),
 }
 
 loadStoredState()
@@ -55,6 +56,20 @@ export function hostConfigDir() {
 function readJson(name) {
   try {
     const file = join(hostConfigDir(), name)
+    if (!existsSync(file)) return null
+    return JSON.parse(readFileSync(file, "utf8"))
+  } catch {
+    return null
+  }
+}
+
+// Per-account switches ("is this account paused") live in the host's cache
+// dir, providers-state.json -> providers[].account.logins[].on, not in the
+// config dir. Best-effort: a missing or unreadable file just means no badge.
+function readCacheJson(name) {
+  try {
+    const dir = process.env.MAGPIE_CACHE_DIR || join(homedir(), ".cache", "magpie")
+    const file = join(dir, name)
     if (!existsSync(file)) return null
     return JSON.parse(readFileSync(file, "utf8"))
   } catch {
@@ -213,11 +228,32 @@ function refreshMetaCache() {
   }
 
   const authEntries = auth && typeof auth === "object" ? Object.entries(auth) : []
+
+  // Per-account switch state from the host's cache: a login with `on:false`
+  // is signed in but paused. Matched by the readable account name (the auth
+  // slot's accountId equals providers-state's login.user); no match means
+  // unknown, never a guess.
+  const stateLogins = Object.create(null)
+  const providerState = readCacheJson("providers-state.json")
+  if (providerState && Array.isArray(providerState?.providers?.providers)) {
+    for (const provider of providerState.providers.providers) {
+      const id = typeof provider?.id === "string" ? provider.id : ""
+      const list = Array.isArray(provider?.account?.logins) ? provider.account.logins : []
+      if (id && list.length) stateLogins[id] = list
+    }
+  }
+  const pausedOf = (id, auth) => {
+    const name = safeText(auth?.accountId, 120)
+    if (!name) return undefined
+    const hit = (stateLogins[id] || []).find((login) => safeText(login?.user, 120) === name)
+    return hit ? hit.on === false : undefined
+  }
+
   for (const [key, value] of authEntries) {
     const login = loginByHome.get(key) ?? null
     const agent = login ? safeText(login.agent, 120) : ""
     const id = agent.startsWith("plugin:") ? agent.slice("plugin:".length) : key.split("#")[0]
-    addSlot(id, { key, auth: value, account: null, login })
+    addSlot(id, { key, auth: value, account: null, login, off: pausedOf(id, value) })
   }
 
   if (Array.isArray(providerConfigs)) {
@@ -249,12 +285,14 @@ function refreshMetaCache() {
   const labels = Object.create(null)
   const identity = Object.create(null)
   const labelSets = Object.create(null)
+  const accountOff = Object.create(null)
   for (const [id, list] of slots) {
     const seen = new Set()
     const slotLabels = []
     const identityMap = new Map()
     const labelSet = new Set()
     let count = 0
+    const paused = []
     for (const [index, slot] of list.entries()) {
       const key = accountIdentity(slot.auth) || accountIdentity(slot.account)
       // The same account can reach this list twice (an auth slot and the
@@ -265,6 +303,7 @@ function refreshMetaCache() {
       slotLabels.push(label)
       labelSet.add(label)
       if (key) identityMap.set(key, label)
+      if (slot.off === true) paused.push(label)
       count += 1
     }
     if (count === 0) continue
@@ -272,6 +311,7 @@ function refreshMetaCache() {
     labels[id] = slotLabels.slice(0, 8)
     identity[id] = identityMap
     labelSets[id] = labelSet
+    if (paused.length > 0) accountOff[id] = paused
   }
 
   metaCache = {
@@ -286,6 +326,7 @@ function refreshMetaCache() {
         ? Object.assign(Object.create(null), checkins)
         : Object.create(null),
     models,
+    accountOff,
   }
 
   // A provider the host no longer counts as signed in keeps no quota from
@@ -297,6 +338,7 @@ function refreshMetaCache() {
     slot.signedIn = false
     slot.accounts = 0
     slot.accountLabels = []
+    slot.accountOff = undefined
     clearSignedOutQuota(slot)
   }
 }
@@ -580,6 +622,9 @@ function applyMeta(providerIds) {
     slot.accounts = accounts
     slot.signedIn = signedIn
     slot.accountLabels = signedIn ? (metaCache.labels[id] || []).slice(0, 8) : []
+    const off = signedIn ? metaCache.accountOff[id] : undefined
+    if (off && off.length > 0) slot.accountOff = off.slice(0, 8)
+    else if (slot.accountOff) slot.accountOff = undefined
     if (!signedIn) clearSignedOutQuota(slot)
 
     const rows = Object.entries(metaCache.checkins)

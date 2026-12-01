@@ -24,6 +24,27 @@
   --mono: var(--magpie-code, ui-monospace, "Cascadia Mono", Consolas, monospace);
 }
 
+/* Light theme: the host hands lighter --magpie-* values, but this file's
+   fallbacks (no bridge) are dark, and the danger palette was hard-coded
+   dark wine which read as a dark block on a light page. Both get light
+   values here so the page is readable either way. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: var(--magpie-bg, #ffffff);
+    --card: var(--magpie-card, #ffffff);
+    --card-2: var(--magpie-card-2, #f4f5f7);
+    --fg: var(--magpie-fg, #1a1b1e);
+    --fg-2: var(--magpie-fg-2, #3c3f44);
+    --muted: var(--magpie-muted, #6b7078);
+    --faint: var(--magpie-faint, #9aa0a8);
+    --line: var(--magpie-line, #e3e5e8);
+    --line-2: var(--magpie-line-2, #d7dadd);
+    --danger-bg: color-mix(in srgb, var(--red) 12%, transparent);
+    --danger-line: color-mix(in srgb, var(--red) 35%, transparent);
+    --danger-fg: var(--red);
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -452,8 +473,12 @@ svg {
 .board-head,
 .row {
   display: grid;
-  grid-template-columns: minmax(230px, 1.6fr) minmax(140px, 0.9fr) 128px 52px;
-  gap: 14px;
+  /* Every track but the first two is a fixed width: a per-row grid resolves
+     an `auto` track from that row's own content, so an empty 余额状态 pushed
+     the quota column left/right from row to row. Fixed widths keep every
+     column's start on one vertical line. */
+  grid-template-columns: minmax(200px, 1.5fr) minmax(160px, 1.2fr) 134px 112px 52px;
+  gap: 20px;
   align-items: center;
   padding: 0 16px;
 }
@@ -576,6 +601,40 @@ svg {
   flex: none;
 }
 
+/* The quota-status column (余额状态) carries the few words a bare number
+   cannot — "已用尽", "将过期", "N 项" — so they never move the number in the
+   quota column before it. */
+.qstat-col {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.qs-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--faint);
+}
+
+.qs-amt {
+  color: var(--fg-2);
+  font-weight: 550;
+}
+
+.qs-date {
+  color: var(--faint);
+  font-size: 10.5px;
+}
+
+.qstat-col .qs-badge {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--line);
+  color: var(--fg-2);
+}
+
 .st.ok {
   color: var(--green);
 }
@@ -604,11 +663,37 @@ svg {
 }
 
 .q {
-  display: flex;
+  /* The meter slot is always 52px, even on a row that draws no meter, so the
+     number starts on the same x on every row. */
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
   align-items: center;
-  gap: 8px;
+  column-gap: 8px;
   min-width: 0;
-  overflow: hidden;
+}
+
+/* The meter keeps its own fixed column; the value's column is 1fr and its
+   content is right-aligned, so every quota number ends at the same right
+   edge down the list — single line or a multi-account stack — no matter how
+   wide the digits are. The trailing note takes its own fixed column at the
+   end, so a balance-only row (no meter) still lands its value in column 2. */
+/* The meter leads, then the number sits right beside it, both pinned to the
+   left of the quota column (not stretched across to the right edge). The
+   trailing note, if any, takes its own column after the value. */
+.qm {
+  width: 52px;
+  grid-column: 1;
+}
+
+.q .qv,
+.q .qstack {
+  grid-column: 2;
+  justify-self: start;
+  text-align: left;
+}
+
+.q .qmore {
+  grid-column: 3;
 }
 
 .qv {
@@ -629,6 +714,8 @@ svg {
 .qstack {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
   gap: 1px;
   min-width: 0;
   overflow: hidden;
@@ -901,10 +988,24 @@ svg {
   flex: none;
 }
 
+/* An account switched off in Magpie: signed in but paused, so it is dimmed
+   and labelled instead of reading as a live, synced account. */
+.wgroup.paused .wacct-name,
+.wgroup.paused .wrow {
+  opacity: 0.55;
+}
+
+.wacct-note.off {
+  color: var(--amber);
+}
+
 .wrow {
   display: grid;
-  grid-template-columns: minmax(72px, 1.5fr) 38px minmax(56px, 1fr) auto;
-  gap: 8px;
+  /* Four columns: truncated window name, meter-and-number bundle, then two
+     status columns — "100 即将过期" and the reset date. The spec stays the
+     widest and must never collapse to 0. */
+  grid-template-columns: minmax(90px, 1.1fr) minmax(140px, 1.6fr) minmax(80px, auto) minmax(80px, auto);
+  gap: 10px;
   align-items: center;
   padding: 2.5px 0;
   font-size: 11.5px;
@@ -916,9 +1017,35 @@ svg {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* Long window names like "deepseek-v4.1-flash tokens (est.)" truncate here
+     instead of shoving the meter column right. */
+  max-width: 100%;
+}
+
+.wspec {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wstate {
+  justify-self: end;
+  font: 10.5px var(--mono);
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.wreset {
+  justify-self: end;
+  font: 10.5px var(--mono);
+  color: var(--faint);
+  white-space: nowrap;
 }
 
 .wmeter {
+  width: 60px;
+  flex: none;
   height: 3px;
   border-radius: 2px;
   background: var(--line-2);
@@ -946,7 +1073,7 @@ svg {
 
 .wval {
   font: 11.5px var(--mono);
-  text-align: right;
+  text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -954,14 +1081,6 @@ svg {
 
 .wval.bad {
   color: var(--red);
-}
-
-.wreset {
-  min-width: 58px;
-  text-align: right;
-  font: 10.5px var(--mono);
-  color: var(--faint);
-  white-space: nowrap;
 }
 
 /* accounts: numbered, one per line, so 账号 N labels make sense */
@@ -1276,8 +1395,8 @@ svg {
 @media (max-width: 1100px) {
   .board-head,
   .row {
-    grid-template-columns: minmax(200px, 1.5fr) minmax(120px, 0.9fr) 112px 46px;
-    gap: 12px;
+    grid-template-columns: minmax(150px, 1.3fr) minmax(130px, 1fr) 124px 96px 46px;
+    gap: 14px;
   }
 
   .detail {
@@ -1296,7 +1415,11 @@ svg {
     grid-template-columns: minmax(180px, 1.6fr) minmax(110px, 1fr) 44px;
   }
 
+  /* Narrow: the check-in and the quota-status badget move out of the way;
+     the supplier, quota and switch stay. The header drops the same two. */
   .board-head > span:nth-child(3),
+  .board-head > span:nth-child(4),
+  .row > .qstat-col,
   .row > .ci {
     display: none;
   }

@@ -185,9 +185,31 @@ function windowValue(window) {
   return "—"
 }
 
+// The row's headline number, kept to one shape so every row reads the same
+// way and ends at the same right edge: "used / total" when the window has
+// both, a balance when it only has that, else the vendor's own display. The
+// vendor's extra words ("可用", "· 100 即将过期") stay in the title.
+function headlineValue(window) {
+  if (isBalanceWindow(window)) return windowValue(window)
+  if (
+    typeof window?.amount === "number" &&
+    Number.isFinite(window.amount) &&
+    typeof window?.limit === "number" &&
+    Number.isFinite(window.limit) &&
+    window.limit > 0
+  ) {
+    return `${quotaNumber(window.amount)} / ${quotaNumber(window.limit)}`
+  }
+  return windowValue(window)
+}
+
 function quotaWindowsOf(item) {
   const windows = Array.isArray(item.usage?.windows) ? item.usage.windows : []
-  const healthy = windows.filter((window) => !isQuotaError(window))
+  // aside is a vendor's split of the same allowance (a bucket or an extra
+  // pool); a spent bucket must not outrank the total or read as the account
+  // used up. Only the non-aside windows steer the row's meter, number and
+  // 用尽 count; the aside ones stay visible in the detail.
+  const healthy = windows.filter((window) => !isQuotaError(window) && !isAsideWindow(window))
   return { windows, healthy, primary: healthy[0] || null }
 }
 
@@ -465,6 +487,30 @@ function renderClock() {
   }
 }
 
+// The quota-status column: the words a bare number cannot carry — when the
+// whole allowance is spent, when the next batch runs out. It shows the nearest
+// expiry as "剩余量 MM-DD 重置", or "已用尽" when the account cannot route
+// anything. Kept in its own column so it never moves the number.
+function quotaStatusOf(entry, item) {
+  if (entry.usage === false) return "无公开额度"
+  const issue = issueOf(entry, item)
+  if (issue?.kind === "signin") return ""
+  const accounts = usageAccountsOf(item)
+  const off = offAccountSet(item)
+  if (accounts.length > 1) {
+    const total = aggregateHeadline(accounts, off)
+    if (total && total.total > 0 && total.remaining <= 0) return "已用尽"
+    return expiryStatusOf(accounts, off)
+  }
+  const { windows, healthy } = quotaWindowsOf(item)
+  if (windows.length === 0) return ""
+  const all = windows.filter((w) => !isQuotaError(w))
+  const routable = healthy.length ? healthy : all
+  const primary = tightestWindow(healthy.length ? healthy : all)
+  if (routable.length > 0 && routable.every((w) => percentOf(w) >= 100)) return "已用尽"
+  return expiryStatusOf(accounts, off)
+}
+
 function quotaCell(entry, item) {
   const box = el("div", "q")
   if (entry.usage === false) {
@@ -479,38 +525,29 @@ function quotaCell(entry, item) {
     return box
   }
   const accounts = usageAccountsOf(item)
+  const off = offAccountSet(item)
   if (accounts.length > 1) {
-    const totals = aggregateQuota(accounts)
-    const total = totals[0]
-    if (total) {
+    const totals = aggregateHeadline(accounts, off)
+    if (totals) {
       const { synced, host } = accountsSynced(item, accounts.length)
-      if (!total.isBalance) {
-        const percent = total.used
-        const meter = el("span", `qm${percent >= 95 ? " full" : percent >= 75 ? " hi" : ""}`)
-        const fill = el("i")
-        fill.style.width = `${percent}%`
-        meter.append(fill)
-        box.append(meter)
-      }
-      // Several accounts: the row shows what they hold together — the whole
-      // quota, what is used of it, and what is left.
-      if (!total.isBalance && Number.isFinite(total.total)) {
-        const stack = el("span", "qstack")
-        stack.append(el("span", "qv", `总额度 ${quotaNumber(total.total)}`))
-        stack.append(
-          el("span", "qsub", `已用 ${quotaNumber(total.amount)} · 剩余 ${quotaNumber(total.remaining)}`),
-        )
-        box.append(stack)
-      } else {
-        box.append(el("span", "qv", total.display))
-      }
-      box.append(el("span", "qmore", `已同步 ${synced}/${host}`))
-      box.title = [
-        `已同步 ${synced}/${host} 个账号`,
-        ...totals.map(
-          (each) => `${windowNameOf(each)}${each.folded ? "（折叠）" : ""} ${each.display}`,
+      const percent = (totals.amount / totals.total) * 100
+      const meter = el("span", `qm${percent >= 95 ? " full" : percent >= 75 ? " hi" : ""}`)
+      const fill = el("i")
+      fill.style.width = `${Math.max(0, Math.min(100, percent))}%`
+      meter.append(fill)
+      box.append(meter)
+      box.append(
+        el(
+          "span",
+          "qv",
+          `${quotaNumber(totals.amount)} / ${quotaNumber(totals.total)}`,
         ),
-        item.usage?.plan,
+      )
+      box.title = [
+        `总额度 ${quotaNumber(totals.total)}`,
+        `已用 ${quotaNumber(totals.amount)} · 剩余 ${quotaNumber(totals.remaining)}`,
+        `已同步 ${synced}/${host} 个账号`,
+        off.size > 0 ? `${off.size} 个账号已停用（不计入总量）` : "",
         "展开看每个账号的额度",
       ]
         .filter(Boolean)
@@ -520,7 +557,10 @@ function quotaCell(entry, item) {
   }
 
   const { windows, healthy } = quotaWindowsOf(item)
-  const primary = tightestWindow(healthy)
+  // A vendor whose every window is aside (e.g. all buckets spent) still has
+  // to show something: fall back to the aside windows rather than "—".
+  const allHealthy = windows.filter((window) => !isQuotaError(window))
+  const primary = tightestWindow(healthy.length ? healthy : allHealthy)
   if (primary) {
     const percent = percentOf(primary)
     if (!isBalanceWindow(primary)) {
@@ -530,26 +570,32 @@ function quotaCell(entry, item) {
       meter.append(fill)
       box.append(meter)
     }
-    box.append(el("span", "qv", windowValue(primary)))
-    const exhausted = healthy.filter((window) => percentOf(window) >= 100).length
-    if (exhausted > 0) {
-      box.append(
-        el("span", "qmore bad", windows.length > 1 ? `${exhausted}/${windows.length} 用尽` : "已用尽"),
-      )
-    } else if (windows.length > 1) {
-      box.append(el("span", "qmore", `${windows.length} 项`))
-    }
+    // The account runs out only when every routable (non-aside) window does:
+    // an exhausted sub-bucket beside a live total must not read as used up.
+    // The exhausted state turns the value red instead of a trailing badge, so
+    // the number stays at the same right edge as every other row.
+    const routable = healthy.length ? healthy : allHealthy
+    const exhausted = routable.every((window) => percentOf(window) >= 100)
+    box.append(
+      el("span", exhausted ? "qv bad" : "qv", headlineValue(primary)),
+    )
     box.title = [
       windowNameOf(primary),
       windowValue(primary),
-      windows.length > 1 ? `共 ${windows.length} 个额度窗口` : "",
+      exhausted ? "已用尽" : windows.length > 1 ? `共 ${windows.length} 个额度窗口` : "",
       item.usage?.plan,
     ]
       .filter(Boolean)
       .join(" · ")
     return box
   }
-  if (Boolean(item.usage?.error) || (windows.length > 0 && healthy.length === 0)) {
+  // No healthy window can mean two things: every window is an error, or every
+  // window is aside (a provider whose only answer is a split of its total).
+  // Only the first is a failed read.
+  if (
+    Boolean(item.usage?.error) ||
+    (windows.length > 0 && windows.every((window) => isQuotaError(window)))
+  ) {
     box.append(el("span", "qv bad", "读取失败"))
     box.title = item.usage?.error || windows[0]?.display || "额度读取失败"
     return box
@@ -589,12 +635,12 @@ function compactNumber(value) {
   const abs = Math.abs(number)
   if (abs >= 1e9) return `${round(number / 1e9)}B`
   if (abs >= 1e6) return `${round(number / 1e6)}M`
-  if (abs >= 1e4) return `${round(number / 1e4)} 万`
+  if (abs >= 1e3) return `${round(number / 1e3)}K`
   return round(number)
 }
 
 // Quota totals read better exact: a total of 16885 must not turn into
-// "1.69 万" next to a used amount of 8735.
+// "16.88K" next to a used amount of 8735.
 function quotaNumber(value) {
   const number = Number(value)
   if (!Number.isFinite(number)) return "—"
@@ -602,99 +648,103 @@ function quotaNumber(value) {
   return compactNumber(number)
 }
 
-// Total quota across accounts: windows with the same name are summed. Only
-// windows that all carry numbers can be added; otherwise the meter falls back
-// to the mean used percentage, which is still comparable across accounts.
-// A window the vendor set aside is not the account's allowance (an estimate,
-// a breakdown of another window), so it stays out of the total.
-// A window the vendor set aside is not the account's allowance (an
-// estimate, a breakdown of another window): it is shown, but it does not go
-// into the total.
-function isAsideWindow(window) {
-  return window?.aside === true || window?.aside === "true"
+// A window that is only a vendor estimate ("deepseek-v4.1-flash tokens
+// (est.)") is reference material, not an allowance: it never feeds headline
+// totals or expiry counts.
+function isEstimateWindow(window) {
+  return /\(est\.?\)|（est\.?）|估算|estimate/i.test(String(window?.name || ""))
 }
 
-function aggregateQuota(accounts) {
-  const groups = new Map()
-  for (const { usage } of accounts) {
-    for (const window of usage?.windows || []) {
-      if (isQuotaError(window)) continue
-      const name = window?.name || "额度"
-      let group = groups.get(name)
-      if (!group) {
-        group = {
-          name,
-          amount: 0,
-          limit: 0,
-          numeric: 0,
-          count: 0,
-          aside: 0,
-          percent: 0,
-          balance: 0,
-          balances: 0,
-          unit: "",
-        }
-        groups.set(name, group)
-      }
-      group.count += 1
-      group.percent += percentOf(window)
-      if (isAsideWindow(window)) group.aside += 1
-      if (isBalanceWindow(window)) {
-        group.balance += window.balance
-        group.balances += 1
-        group.unit = window.unit || group.unit
-      } else if (
-        Number.isFinite(window?.amount) &&
-        Number.isFinite(window?.limit) &&
+// Paused accounts' windows are still shown in the detail (so the switch-off
+// stays visible) but they are not part of what the provider can use: totals
+// and expiry counts skip them.
+function offAccountSet(item) {
+  const off = Array.isArray(item?.accountOff) ? item.accountOff : []
+  return new Set(off)
+}
+
+// The provider's whole allowance across accounts and windows: every non-est
+// numeric window, aside (extra credits) included, minus paused accounts.
+// Returns "—"-safe numbers so the caller decides how to render.
+function aggregateHeadline(accounts, offSet) {
+  let amount = 0
+  let total = 0
+  for (const account of accounts) {
+    if (offSet.has(account.label)) continue
+    for (const window of account.usage?.windows || []) {
+      if (isQuotaError(window) || isEstimateWindow(window)) continue
+      if (
+        typeof window?.amount === "number" &&
+        Number.isFinite(window.amount) &&
+        typeof window?.limit === "number" &&
+        Number.isFinite(window.limit) &&
         window.limit > 0
       ) {
-        group.amount += window.amount
-        group.limit += window.limit
-        group.numeric += 1
-        group.unit = window.unit || group.unit
+        amount += window.amount
+        total += window.limit
       }
     }
   }
-  const totals = []
-  for (const group of groups.values()) {
-    const folded = group.aside > 0 && group.aside === group.count
-    if (group.balances === group.count && group.balances > 0) {
-      // Balances add up; there is no percentage to report.
-      totals.push({
-        name: group.name,
-        used: 0,
-        isBalance: true,
-        folded,
-        balance: group.balance,
-        unit: group.unit,
-        display: `余额 ${compactNumber(group.balance)}${group.unit ? ` ${group.unit}` : ""}`,
-      })
-      continue
-    }
-    const numeric = group.numeric === group.count && group.limit > 0
-    const used = numeric
-      ? Math.max(0, Math.min(100, (group.amount / group.limit) * 100))
-      : group.percent / Math.max(1, group.count)
-    const remaining = numeric ? Math.max(0, group.limit - group.amount) : undefined
-    totals.push({
-      name: group.name,
-      used,
-      isBalance: false,
-      folded,
-      total: numeric ? group.limit : undefined,
-      amount: numeric ? group.amount : undefined,
-      remaining,
-      unit: group.unit,
-      display: numeric
-        ? `剩余 ${compactNumber(group.limit - group.amount)} / ${compactNumber(group.limit)}`
-        : `剩余 ${Math.max(0, Math.round(100 - used))}%`,
-    })
+  if (total <= 0) return null
+  return { amount, total, remaining: Math.max(0, total - amount) }
+}
+
+function remainingOf(window) {
+  if (
+    typeof window?.amount === "number" &&
+    Number.isFinite(window.amount) &&
+    typeof window?.limit === "number" &&
+    Number.isFinite(window.limit) &&
+    window.limit > 0
+  ) {
+    return Math.max(0, window.limit - window.amount)
   }
-  // The allowance comes first: a folded window is shown, not counted.
-  return totals.sort((a, b) => {
-    if (a.folded !== b.folded) return a.folded ? 1 : -1
-    return b.used - a.used
-  })
+  if (typeof window?.balance === "number" && Number.isFinite(window.balance)) return window.balance
+  return null
+}
+
+function timeOf(value, minFuture) {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  const time = date.getTime()
+  if (minFuture && time < Date.now()) return null
+  return time
+}
+
+// The nearest expiry/reset a provider still faces, as "剩余量 MM-DD 重置".
+// Paused accounts and estimates never steer it; aside windows (a spent bucket,
+// a bonus pack) can, since their date is the one the user must act on.
+function expiryStatusOf(accounts, offSet) {
+  let best = null
+  for (const account of accounts) {
+    if (offSet.has(account.label)) continue
+    for (const window of account.usage?.windows || []) {
+      if (isQuotaError(window) || isEstimateWindow(window)) continue
+      const remaining = remainingOf(window)
+      if (remaining == null) continue
+      const times = ["resetsAt", "runsOutAt"]
+        .map((key) => timeOf(window[key], true))
+        .filter((t) => Number.isFinite(t))
+      if (times.length === 0) continue
+      const when = Math.min(...times)
+      const label = resetText(
+        window.resetsAt && new Date(window.resetsAt).getTime() === when
+          ? window.resetsAt
+          : window.runsOutAt || window.resetsAt,
+      )
+      if (!best || when < best.when) best = { when, remaining, label }
+    }
+  }
+  if (!best) return ""
+  return `${quotaNumber(best.remaining)} ${best.label}`
+}
+// A window the vendor set aside (an extra allowance, a bonus pack, a spent
+// bucket) is still real quota: it counts toward the headline and expiry, but
+// it stays out of the tightest-window meter comparisons when a live total
+// exists alongside it.
+function isAsideWindow(window) {
+  return window?.aside === true || window?.aside === "true"
 }
 
 // The row shows the tightest window, not the first one: with several windows
@@ -810,15 +860,46 @@ function kvRow(label, value, tone) {
   return row
 }
 
-// One quota window: name, its own meter, the vendor's number, reset date.
+// The window number without the vendor's extra words: "500 / 600 · 100 即将
+// 过期" -> "500 / 600". The "100 即将过期" goes to the status column.
+function windowValueOnly(window) {
+  const display = typeof window?.display === "string" ? window.display.trim() : ""
+  if (!display) return windowValue(window)
+  const split = display.split("·")
+  const head = split[0].trim()
+  if (head) return head
+  return windowValue(window)
+}
+
+// The window's trailing words — "100 即将过期" — split out of the number.
+function windowStateOf(window) {
+  if (isQuotaError(window)) return ""
+  if (typeof window?.display !== "string" || !window.display.includes("·")) return ""
+  return window.display
+    .split("·")
+    .slice(1)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join(" · ")
+}
+
+// The reset date, its own column.
+function windowResetOf(window) {
+  return isQuotaError(window) ? "" : resetText(window?.resetsAt)
+}
+
+// One quota window: name (truncated), the meter with its number, then two
+// status columns — "100 即将过期" and the reset date.
 function createWindowRow(window) {
   const row = el("div", "wrow")
   const bad = isQuotaError(window)
   const balance = isBalanceWindow(window)
+
   const name = el("span", "wname", windowNameOf(window))
   name.title = windowNameOf(window)
   row.append(name)
 
+  const spec = el("span", "wspec")
   const percent = percentOf(window)
   const meter = el("span", `wmeter${balance ? " flat" : percent >= 95 ? " full" : percent >= 75 ? " hi" : ""}`)
   if (!bad && !balance) {
@@ -826,14 +907,17 @@ function createWindowRow(window) {
     fill.style.width = `${percent}%`
     meter.append(fill)
   }
-  row.append(meter)
-
-  const value = el("span", bad ? "wval bad" : "wval", windowValue(window))
+  spec.append(meter)
+  const value = el("span", bad ? "wval bad" : "wval", windowValueOnly(window))
   value.title = windowValue(window)
-  row.append(value)
+  spec.append(value)
+  row.append(spec)
 
-  const reset = resetText(window?.resetsAt)
-  row.append(el("span", "wreset", bad ? "" : reset))
+  const state = el("span", "wstate", windowStateOf(window))
+  row.append(state)
+
+  const reset = el("span", "wreset", windowResetOf(window))
+  row.append(reset)
   return row
 }
 
@@ -865,13 +949,15 @@ function createDetail(entry, item) {
   } else {
     const { windows } = quotaWindowsOf(item)
     const accounts = usageAccountsOf(item)
+    const offLabels = new Set(Array.isArray(item.accountOff) ? item.accountOff : [])
     const head = []
     if (item.usage?.plan) head.push(`计划 ${item.usage.plan}`)
+    if (offLabels.size > 0) head.push(`${offLabels.size} 个账号已停用`)
     if (accounts.length > 1) {
       const { synced, host } = accountsSynced(item, accounts.length)
       head.push(`已同步 ${synced}/${host} 个账号`)
-      const total = aggregateQuota(accounts)[0]
-      if (total && !total.isBalance && Number.isFinite(total.total)) {
+      const total = aggregateHeadline(accounts, offLabels)
+      if (total) {
         head.push(
           `总额度 ${quotaNumber(total.total)} · 已用 ${quotaNumber(total.amount)} · 剩余 ${quotaNumber(total.remaining)}`,
         )
@@ -879,15 +965,28 @@ function createDetail(entry, item) {
     } else if (windows.length > 1) head.push(`${windows.length} 个窗口`)
     if (head.length > 0) quota.append(el("div", "quota-head", head.join(" · ")))
 
-    if (accounts.length > 1) {
+    if (accounts.length > 1 || offLabels.size > 0) {
       const groups = el("div", "waccounts")
-      for (const account of accounts) {
+      // A paused account may stop answering usage; it must still be listed
+      // so its switch-off is visible rather than vanishing into "未同步".
+      const shown = accounts.slice()
+      for (const label of offLabels) {
+        if (!shown.some((account) => account.label === label)) {
+          shown.push({ label, usage: null })
+        }
+      }
+      for (const account of shown) {
         const own = Array.isArray(account.usage?.windows) ? account.usage.windows : []
-        const group = el("div", "wgroup")
+        const paused = offLabels.has(account.label)
+        const group = el("div", paused ? "wgroup paused" : "wgroup")
         const title = el("div", "wacct")
         title.append(
           el("span", "wacct-name", account.label),
-          el("span", "wacct-note", own.length > 0 ? `${own.length} 个窗口` : "未同步"),
+          el(
+            "span",
+            paused ? "wacct-note off" : "wacct-note",
+            paused ? "已停用" : own.length > 0 ? `${own.length} 个窗口` : "未同步",
+          ),
         )
         group.append(title)
         if (own.length > 0) {
@@ -902,7 +1001,7 @@ function createDetail(entry, item) {
       }
       quota.append(groups)
       const missing = accountLabelsOf(item).filter(
-        (label) => !accounts.some((account) => account.label === label),
+        (label) => !shown.some((account) => account.label === label),
       ).length
       if (missing > 0) {
         quota.append(el("span", "empty-line", `另有 ${missing} 个账号未同步额度`))
@@ -978,13 +1077,30 @@ function createRow(entry) {
   if (isOpen) row.setAttribute("aria-controls", `detail-${entry.id}`)
 
   const who = el("div", "who")
-  const [statusText, tone] = statusOf(entry, item)
   const head = el("div", "who-head")
   head.append(el("span", "nm", entry.label || entry.id))
+  // Signed-in state rides on the supplier name line.
+  const [statusText, tone] = statusOf(entry, item)
   const badge = el("span", `st ${tone}`)
   badge.append(el("i"), el("span", "", statusText))
   head.append(badge)
   if (pendingEnabled.has(entry.id)) head.append(el("span", "pending-tag", "待生效"))
+
+  // The quota-status column: "N 项", "已用尽", "将过期" — what the number
+  // alone does not say. Empty (no status) keeps the column quiet so rows
+  // still line up.
+  const qstat = el("div", "qstat-col")
+  const qsText = quotaStatusOf(entry, item)
+  if (qsText) {
+    const badge = el("span", "qs-badge")
+    const m = qsText.match(/^(.*?)\s+(\d{2}-\d{2} 重置)$/)
+    if (m) {
+      badge.append(el("span", "qs-amt", m[1]), el("span", "qs-date", m[2]))
+    } else {
+      badge.append(qsText)
+    }
+    qstat.append(badge)
+  }
 
   const meta = el("div", "meta")
   const bits = []
@@ -998,7 +1114,7 @@ function createRow(entry) {
   who.append(createMark(entry), el("span", "who-copy", ""))
   who.lastChild.append(head, meta)
 
-  row.append(who, quotaCell(entry, item), checkinCell(entry, item))
+  row.append(who, quotaCell(entry, item), qstat, checkinCell(entry, item))
   row.append(createSwitch(entry, item, () => renderAll()))
 
   const toggle = () => {
@@ -1053,8 +1169,8 @@ function quotaScore(entry, item) {
   if (entry.usage === false) return null
   const accounts = usageAccountsOf(item)
   if (accounts.length > 1) {
-    const total = aggregateQuota(accounts)[0]
-    return total ? total.used : null
+    const total = aggregateHeadline(accounts, offAccountSet(item))
+    return total ? (total.amount / total.total) * 100 : null
   }
   const primary = tightestWindow(quotaWindowsOf(item).healthy)
   return primary ? percentOf(primary) : null
