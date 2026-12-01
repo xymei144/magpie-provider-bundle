@@ -36,6 +36,12 @@ see every account and quota window. The row switch enables or disables a
 provider — it does not sign out or delete anything. Check-in can be enabled per
 provider in Magpie's settings.
 
+The quota column is "used / total" with a meter, in K / M / B. Multi-account
+totals sum every quota window (extra allowances included) but skip windows
+marked as estimates; paused accounts are listed separately and never counted.
+The 余额状态 column shows the nearest expiry/reset as remaining amount and date,
+e.g. "100 12-02 重置".
+
 What a row can show depends on the vendor: some report remaining quota, some
 only a balance, and LongCat has no quota API at all, so it reports the tokens
 this machine spent today.
