@@ -62,7 +62,7 @@ Plugins with no page, and pages that load nothing external, are unaffected.
 
 ZCode, WorkBuddy AI, WorkBuddy, MiniMax Code (CN/Global), MiniMax tools,
 CodeArts, OfficeAce, 商汤小浣熊, 商汤日日新, AStudio, Spark-X2.6, LongCat,
-ModelBest（面壁智能）, 腾讯 Marvis, Qoder, Trae CN, Trae Global, OpenCode Zen
+ModelBest（面壁智能）, Qoder, Trae CN, Trae Global, OpenCode Zen
 Free, BreezeBlue, and the 10 Providers Hub channels.
 
 Per-provider notes:
@@ -77,9 +77,6 @@ Per-provider notes:
   and need its session token, so the `web` sign-in reads both. The API-key
   method accepts the console token as an optional prompt.
 - **Qoder** — PKCE device flow, or a personal access token as a fallback.
-- **腾讯 Marvis** — QQ / WeChat web sign-in (an isolated browser window) or
-  one-click import from a signed-in desktop Marvis client; no API key. Usage
-  is the token wallet, read from the console session.
 - **BreezeBlue** — voice service: the web session reads credits and claims
   the daily free credits; there is no API-key path to the claim endpoint.
 - **Trae CN / Trae Global** — ByteDance's two separate Trae services, each

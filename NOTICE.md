@@ -20,7 +20,6 @@ are preserved.
 | `breezeblue` | first-party (this repo) 0.1.0 | written for this bundle | MIT |
 | `hub` | `magpie-providers-hub` 0.7.1 | https://github.com/iJetLi/dsh-providers-hub (Magpie adaptation) | MIT |
 | `qoder` | `@magpie-community/opencode-qoder-auth` 0.2.61 | https://github.com/magpie-community/plugins (`packages/qoder`) | MIT |
-| `marvis` | `magpie-marvis` 0.2.57 | https://github.com/MYCF711/magpie-marvis | MIT |
 
 `vendor/spark`, `vendor/longcat` and `vendor/modelbest` are locally written
 adapters for OpenAI-compatible endpoints, not copied upstream packages.

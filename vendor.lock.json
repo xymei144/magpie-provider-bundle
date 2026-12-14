@@ -68,42 +68,6 @@
       "package.json": "84c2410e8c1668190724b1995120113b0215773172c8d1e47233f48b0ba44bab"
     }
   },
-  "marvis": {
-    "name": "magpie-marvis",
-    "version": "0.2.58",
-    "license": "MIT",
-    "sha256": "4fe3b97ac1a324587c59a4474ee141d1b8b8ec3f94ae7f4cba5d7099ceea5fb1",
-    "files": {
-      "LICENSE": "198cab342ae561bead2179cc8c59c57f0265b06f131c1e8257e109367b978c07",
-      "NOTICE.md": "755a3f0904310986be1e725017e9557a58b193f243e2c8c3c1ac12b3b26c883a",
-      "index.mjs": "4338a29b07b5c6bd3f8aaa0774daebf4ab99a5947a210ff169991c99816fb544",
-      "native/marvis_beacon_shim.c": "b00cafb9083f8c886c8f2a1a2faf84926e0d3a6d2510e76e590da73e16a7c37d",
-      "package.json": "57849572ed8fb7e12435d959e17fefdffa20bab0a64f75d2c49c0f4db3806833",
-      "src/account-name.mjs": "38dad47fc302ac675fd982f02690715af925056a25d75506489be00c54a34574",
-      "src/auth.mjs": "f0bb780c3f2df10d8f6357b92e945038145758ef08dbae22741089cfaa42fe51",
-      "src/context.mjs": "42f92920e1d371cc0e1e0a51a83425d87005dc5c4e21af6e3e03539115b663ef",
-      "src/hooks/config.mjs": "ecb0a24afc2f9cbb3bb241e9aaca6830f757f9f199186dff49fd6ffa99832833",
-      "src/hooks/loader.mjs": "4b88b779df308ad4c8b0fd2c59663a0daf8a47ee872bc2130e98c10772c5f1c0",
-      "src/hooks/methods.mjs": "99c750f542489ae6c8b18046fcb8df62818e23f282ee4391fae3c9eefb6ef7a5",
-      "src/hooks/models.mjs": "a8d29379dcf8d1a939f74f8fab0224ce39ae64ecc874a779e6813b5c1d044219",
-      "src/hooks/redact.mjs": "4d0923ea4306fe807bc6c902f0f2a7634e8946c1c2f3c4a2152e007933bef8e0",
-      "src/hooks/refresh.mjs": "f5a631e10b2bedbea354a3628f5eac68005768c6707924448fdf57e697c44eaa",
-      "src/hooks/usage.mjs": "7571bb6d88447e76874693b326abdb5a1c65a3a10d5be032ff8e7fb2213c8959",
-      "src/marvis/beacon-shim.mjs": "f5ae0d5609bfaebd717def817b91e41f2f9506f9697e480b2402c8a48a7156e2",
-      "src/marvis/browser.mjs": "d220696ef6662c28e2f6a31903ede138c65b2031b9d5ca473f580cab85dbca07",
-      "src/marvis/desktop.mjs": "dd49237f23fde8d37020128ba2638537ed258ad52a00c380a9795a00604a215b",
-      "src/marvis/device.mjs": "588de64801d4c9bad130c784f306363356df6b260c58d44779829c639da3de81",
-      "src/marvis/expiry.mjs": "c8660d0e08ff4b2294e2bcd98e86f94b7552fa6c81c2bfd4062b91a4344f1059",
-      "src/marvis/fingerprint.mjs": "2b1cf8396bd73c5c52ab1a99c78acce2c00ca397713f46b22d878083662c1e59",
-      "src/marvis/images.mjs": "fcaaeae43672a5788512e26da627d7c804eb96962e39d32f349b47c06f654849",
-      "src/marvis/login.mjs": "4b48aaf64dffe9bc7315c37f52cc1272d4c9919ea0040397b9f011e0905dbcd8",
-      "src/marvis/profile.mjs": "308f281416ff50c67020ee42a9dc0eca1f620f9abec5ae28bd7809d221619e7b",
-      "src/marvis/protocol.mjs": "a49f7ec9d8455e019a6b653ed060b6e729d0957640f232c03b89db073d741852",
-      "src/marvis/tool-schema.mjs": "af68c285425a96daa9cc2e7b985d98b44552537d919a78ed3a2e66e53b2f22a6",
-      "src/quota.mjs": "93e1ae191e6522467372b906a75d8a28b2739b3883b198be0957f740439b816d",
-      "src/refresh-lock.mjs": "50cd00f6cca9ae62688a2d02aff378e2c56242461ad4aa0e62fa99c5681500e5"
-    }
-  },
   "minimax": {
     "name": "@magpie-community/opencode-minimax-auth",
     "version": "0.2.1",

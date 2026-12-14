@@ -21,8 +21,8 @@ function files(dir) {
     const path = join(dir, name)
     const stat = statSync(path)
     if (stat.isDirectory()) out.push(...files(path))
-    // Platform binaries are not part of the published package (see
-    // vendor/marvis/NOTICE.md), so a lock made here must not depend on them.
+    // Platform binaries are not part of the published package, so a lock made
+    // here must not depend on them.
     else if (!/\.(?:dll|node)$/i.test(name)) out.push(path)
   }
   return out

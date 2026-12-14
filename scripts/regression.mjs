@@ -55,7 +55,7 @@ try {
   mkdirSync(join(tmp, "runtime"), { recursive: true })
   mkdirSync(join(tmp, "page"), { recursive: true })
   mkdirSync(join(tmp, "page", ".data"), { recursive: true })
-  for (const name of ["snapshot.mjs", "safe.mjs", "marvis-native.mjs"]) {
+  for (const name of ["snapshot.mjs", "safe.mjs"]) {
     cpSync(join(root, "runtime", name), join(tmp, "runtime", name))
   }
 
@@ -214,49 +214,6 @@ try {
     "two renewals of one account share a single call",
     slowCalls === 1 && renewA?.access === "new-token" && renewB?.access === "new-token",
     { slowCalls, renewA, renewB },
-  )
-
-  // Marvis: the gateway wants the uskey signed against this request's own
-  // ids (2026-11-17 onward), so the Marvis-* headers and the MarvisExt blob
-  // must come from one identity per request.
-  const marvisProtocol = await import(
-    pathToFileURL(join(root, "vendor", "marvis", "src", "marvis", "protocol.mjs")).href
-  )
-  const marvisHeaderSet = await marvisProtocol.llmHeaders(
-    { openid: "openid-1", accessToken: "fake-access-token", guid: "guid-1", loginType: "1" },
-    { model: "main-auto", scene: "agent_chat", agentTag: "main" },
-  )
-  const marvisExt = JSON.parse(marvisHeaderSet["Ual-Access-MarvisExt"])
-  check(
-    "marvis signs one identity into both the headers and the uskey blob",
-    /^conv_[0-9a-f]{32}$/.test(marvisHeaderSet["Marvis-Conversation-ID"]) &&
-      /^resp_[0-9a-f]{32}$/.test(marvisHeaderSet["Marvis-Response-ID"]) &&
-      marvisHeaderSet["Ual-Access-Requestid"] === marvisHeaderSet["Marvis-Response-ID"] &&
-      marvisHeaderSet["Marvis-Scene"] === "agent_chat" &&
-      marvisHeaderSet["Marvis-AgentTag"] === "main" &&
-      typeof marvisExt.nonce === "string" &&
-      marvisExt.nonce.length === 36 &&
-      typeof marvisExt.uskey === "string" &&
-      marvisExt.uskey.length > 100,
-    {
-      scene: marvisHeaderSet["Marvis-Scene"],
-      conversation: marvisHeaderSet["Marvis-Conversation-ID"],
-      response: marvisHeaderSet["Marvis-Response-ID"],
-      nonce: marvisExt.nonce,
-      uskeyLength: typeof marvisExt.uskey === "string" ? marvisExt.uskey.length : marvisExt.uskey,
-    },
-  )
-  const marvisOther = await marvisProtocol.requestIdentity(
-    { openid: "openid-1", loginType: "1" },
-    { model: "main-auto" },
-  )
-  check(
-    "marvis ties every request to its own conversation, response and nonce",
-    /^conv_[0-9a-f]{32}$/.test(marvisOther.conversationId) &&
-      marvisOther.conversationId !== marvisHeaderSet["Marvis-Conversation-ID"] &&
-      marvisOther.busInfo.includes(`marvisConversationID=${marvisOther.conversationId}`) &&
-      marvisOther.busInfo.includes("originOpenID=openid-1"),
-    marvisOther,
   )
 
   let seenOptions

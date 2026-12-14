@@ -28,7 +28,7 @@ const checkinOutcomes = ["claimed", "done", "ineligible", "inactive", "captcha",
 
 // Plain objects carry `Object.prototype`, so an id like "constructor" would
 // read back an inherited function instead of a missing entry.
-const state = { providers: Object.create(null), native: null }
+const state = { providers: Object.create(null) }
 let flushTimer = null
 let metaAt = 0
 let metaCache = {
@@ -693,17 +693,6 @@ export function recordError(spec, phase, error) {
   schedule()
 }
 
-// Marvis 的原生组件（三个官方 DLL + 自编桥）齐不齐，给页面一行提示。
-export function recordNative(value) {
-  const state_ = typeof value?.state === "string" ? value.state.slice(0, 20) : "error"
-  state.native = {
-    state: state_,
-    message: safeText(value?.message, 160),
-    at: new Date().toISOString(),
-  }
-  schedule()
-}
-
 // How long the snapshot waits for the next write to settle. Providers poll
 // continuously and the page reads the file every 30s, so one write a second
 // is plenty; the tests shorten it instead of waiting a second per case.
@@ -727,7 +716,6 @@ function flush() {
     const text = `window.__PROVIDER_BUNDLE_SNAPSHOT__ = ${JSON.stringify({
       at: new Date().toISOString(),
       providers: state.providers,
-      ...(state.native ? { native: state.native } : {}),
     })};\n`
     // One temp file per writer: two processes refreshing the snapshot at the
     // same time must not write into the same file.

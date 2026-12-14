@@ -2,8 +2,6 @@
 # check-in outcomes and account labels.
 page/.data/
 
-# Tencent client binaries: never redistributed (see vendor/marvis/NOTICE.md).
-vendor/marvis/native/*.dll
 
 # Screenshots of this machine's accounts; never part of the repo.
 /preview*.png

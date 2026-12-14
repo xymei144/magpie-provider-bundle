@@ -257,21 +257,6 @@ window.__PROVIDER_BUNDLE_CATALOG__ = [
     "defaultModel": "MiniCPM-V-4.7-35B-A3B"
   },
   {
-    "id": "marvis",
-    "label": "腾讯 Marvis",
-    "mark": "MV",
-    "group": "国内",
-    "order": 56,
-    "kind": "provider",
-    "icon": "assets/provider-icons/marvis.png",
-    "usage": true,
-    "checkin": false,
-    "login": [
-      "web",
-      "desktop"
-    ]
-  },
-  {
     "id": "opencode-zen-free",
     "label": "OpenCode Zen Free",
     "mark": "OZ",

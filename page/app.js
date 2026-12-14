@@ -452,29 +452,6 @@ function renderSnapshotTime() {
   if (node) node.textContent = at ? `快照 ${timeText(at, true)}` : "暂无快照"
 }
 
-// Marvis 的原生组件由 runtime/marvis-native.mjs 在缺失时自动补齐；
-// 齐了就不显示，下载中/失败各一行。
-const NATIVE_TEXT = {
-  downloading: ["正在补齐 Marvis 组件", "muted"],
-  missing: ["缺少 Marvis 组件", "warn"],
-  error: ["Marvis 组件补齐失败", "bad"],
-}
-
-function renderNative() {
-  const node = document.getElementById("nativeNote")
-  if (!node) return
-  const native = snapshot().native
-  if (!native || !native.state || native.state === "ok") {
-    node.hidden = true
-    return
-  }
-  const [text, tone] = NATIVE_TEXT[native.state] || ["Marvis 组件状态未知", "muted"]
-  node.hidden = false
-  node.className = `snap update-note is-${tone}`
-  node.textContent = text
-  node.title = native.message || text
-}
-
 function renderClock() {
   const now = new Date()
   const clock = document.getElementById("clock")
@@ -1268,7 +1245,6 @@ function renderAll() {
   renderList()
   renderTools()
   renderSnapshotTime()
-  renderNative()
   renderClock()
 }
 
